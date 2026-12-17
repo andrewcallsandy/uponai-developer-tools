@@ -10,7 +10,7 @@ async function connect(options){const server=await createMcpServer(options);cons
 test('invalid API credential cannot initialize MCP',async()=>{const api=new UponAI({apiKey:'invalid',fetch:async()=>new Response(null,{status:401})});await assert.rejects(()=>createMcpServer({api}),e=>e.status===401);});
 test('read-only default tools are scoped and return no configuration secrets',async()=>{
  const {api,requests}=apiRecorder(),{client,close}=await connect({api,workspaceIds:[1]});try{
- const {tools}=await client.listTools();assert.equal(tools.length,37);assert(tools.every(t=>t.annotations.readOnlyHint));assert(!tools.some(t=>/raw|delete|createPhoneCall/.test(t.name)));
+ const {tools}=await client.listTools();assert.equal(tools.length,39);assert(tools.every(t=>t.annotations.readOnlyHint));assert(!tools.some(t=>/raw|delete|createPhoneCall/.test(t.name)));
  const result=await client.callTool({name:'getAgent',arguments:{workspaceId:1,agentId:'a'}});assert(!JSON.stringify(result).includes('secret'));assert(JSON.stringify(result).includes('Public'));
  const prior=requests.length;const denied=await client.callTool({name:'getAgent',arguments:{workspaceId:2,agentId:'a'}});assert(denied.isError);assert.equal(requests.length,prior);
  const injected=await client.callTool({name:'getAgent',arguments:{workspaceId:1,agentId:'a',headers:{'X-Actor-Type':'admin'}}});assert(injected.isError);assert.equal(requests.length,prior);
@@ -217,3 +217,57 @@ for(const name of ['updateAgentLanguages','updateChatAgentLanguages']) {
   assert.equal(result.runs[0].diagnostics.code,'SIMULATION_ROUTING_AUTH_FAILED');
   assert(!JSON.stringify(result).includes('secret'));
  });
+
+test('integration schema discovery is scoped and only returns field metadata', async () => {
+ const requests=[];
+ const api=new UponAI({apiKey:'test',fetch:async(url,opts)=>{
+  requests.push({url,opts});
+  const data=url.endsWith('/workspaces')?{workspaces:[{id:1}]}:url.includes('/action-schema')?
+   {complete:true,input_schema:{required:['id'],properties:{id:{type:'string',const:'SECRET',description:'SECRET'}}}}:
+   {items:[{provider:'gohighlevel',actions:[{name:'get_ghl_contact',description:'SECRET'}]}]};
+  return Response.json(data);
+ }});
+ const {client,close}=await connect({api,workspaceIds:[1]});
+ try{
+  const {tools}=await client.listTools();
+  assert(!tools.some(t=>t.name.startsWith('addLlmIntegration')||t.name.startsWith('addFlowIntegration')));
+  const list=await client.callTool({name:'listIntegrationActions',arguments:{workspaceId:1}});
+  assert.match(list.content[0].text,/get_ghl_contact/);
+  assert.doesNotMatch(list.content[0].text,/SECRET/);
+  const name='resolveIntegrationActionSchema';
+  const args={workspaceId:1,connectionId:'app_demo',app_tool_template_name:'get_ghl_contact'};
+  const result=await client.callTool({name,arguments:args});
+  assert.equal(JSON.parse(result.content[0].text).inputs[0].required,true);
+  assert.doesNotMatch(result.content[0].text,/SECRET/);
+  assert.deepEqual(JSON.parse(requests.at(-1).opts.body),{parameters:[],app_tool_template_name:args.app_tool_template_name});
+  const n=requests.length;
+  assert((await client.callTool({name,arguments:{...args,workspaceId:2}})).isError);
+  assert.equal(requests.length,n);
+ }finally{await close();}
+});
+
+for(const flow of [false,true])test('opt-in integration append preserves existing tools and rejects unsafe edits '+(flow?'flow':'LLM'),async()=>{
+ const name=flow?'addFlowIntegrationAction':'addLlmIntegrationAction';
+ const key=flow?'tools':'general_tools';
+ const requests=[];
+ const existing={name:'old',type:'custom',tool_id:'old',description:'SECRET'};
+ const draft={version:0,is_published:false,[flow?'conversation_flow_id':'llm_id']:'engine',[key]:[existing]};
+ const api=new UponAI({apiKey:'test',fetch:async(url,opts)=>{
+  requests.push({url,opts});return Response.json(url.endsWith('/workspaces')?{workspaces:[{id:1}]}:draft);
+ }});
+ const {client,close}=await connect({api,workspaceIds:[1],enabledWrites:[name]});
+ try {
+  const input={workspaceId:1,version:0,confirm:true,...(flow?{conversationFlowId:'engine',tool_id:'lookup'}:{llmId:'engine'}),
+   action:{provider:'gohighlevel',app_id:'app_demo',name:'lookup',app_tool_template_name:'get_ghl_contact',parameters:[{type:'object',required:['id'],properties:{id:{type:'string',const:'{{contact_id}}'}}}]}};
+  const invoke=patch=>client.callTool({name,arguments:{...input,...patch}});
+  for(const patch of [{workspaceId:2},{confirm:false},{action:{...input.action,auth_config:{}}}])assert((await invoke(patch)).isError);
+  assert.equal(requests.length,1);
+  for(const patch of [{version:1},{action:{...input.action,name:'old'}}])assert((await invoke(patch)).isError);
+  draft.is_published=true;assert((await invoke({})).isError);draft.is_published=false;
+  assert(requests.every(r=>r.opts.method==='GET'));
+  const result=await invoke({});
+  assert(!result.isError);assert.doesNotMatch(result.content[0].text,/SECRET/);
+  const {url,opts}=requests.at(-1);assert.equal(opts.method,'PATCH');assert.match(url,/engine\?version=0$/);
+  assert.deepEqual(JSON.parse(opts.body),{workspaceId:1,[key]:[existing,{type:'integration_app',...input.action,...(flow?{tool_id:'lookup'}:{})}]});
+ }finally{await close();}
+});

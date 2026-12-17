@@ -1,3 +1,4 @@
+import { actionLookup, addFlowAction, addLlmAction, appendAction, projectActionSchema } from './integrationActions.js';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
 import { UponAI, UponAIError } from '@upon-ai/sdk';
@@ -5,9 +6,9 @@ import { agentLanguageLocales } from './agentLanguages.js';
 import { catalog } from './catalog.js';
 import { voiceWebhookEvents, chatWebhookEvents } from './webhookEvents.js';
 export interface McpOptions { api: UponAI; workspaceIds?: readonly number[]; enabledWrites?: readonly string[]; }
-const writable=['updateAgentLanguages','updateChatAgentLanguages','updateAgentWebhookSettings','updateChatAgentWebhookSettings','setAgentEnvironmentTagVersion','setChatAgentEnvironmentTagVersion','createPhoneCall','endLiveCall','rerunCallAnalysis','estimateVoiceSimulationSession','launchVoiceSimulationSession','cancelVoiceSimulationSession','stopVoiceSimulationImprovementRun','pauseVoiceSimulationSchedule'];
+const writable=['addLlmIntegrationAction','addFlowIntegrationAction','updateAgentLanguages','updateChatAgentLanguages','updateAgentWebhookSettings','updateChatAgentWebhookSettings','setAgentEnvironmentTagVersion','setChatAgentEnvironmentTagVersion','createPhoneCall','endLiveCall','rerunCallAnalysis','estimateVoiceSimulationSession','launchVoiceSimulationSession','cancelVoiceSimulationSession','stopVoiceSimulationImprovementRun','pauseVoiceSimulationSchedule'];
 const safeFields=new Set(['app_id','connection_status','connection_available','id','name','agent_id','agent_name','llm_id','model','version','is_published','chat_id','chat_status','call_id','call_type','call_status','direction','duration_ms','start_timestamp','end_timestamp','creation_timestamp','last_modification_timestamp','workspace_id','workspaceId','knowledge_base_id','knowledge_base_name','status','voice_id','voice_name','gender','accent','language','conversation_flow_id','conversation_flow_name','concurrency','current_concurrency','concurrency_limit','active_calls','max_concurrency','success','callId','total','page','limit','totalPages','has_more','pagination_key','paginationKey','paginationKeyVersion','next_cursor','project_id','session_id','source_agent_id','draft_revision','draft_fingerprint','scenario_id','score','outcome','error_code','created_at','completed_at','cancel_requested_at','enabled','workspace_enabled','provider_allowed','per_run_price','monthly_price','currency','max_concurrent_runs','max_session_runs','run_count','maximum_surcharge','max_audio_seconds','revision','key','provider','passed','failed','inconclusive','errors','cancelled','pending','counterpart','ai','max_auto_calls','max_auto_ai','max_calls','max_ai','calls_used','ai_used','iteration','max_surcharge','surcharge_reserved','approval_version','phase','reason','current_session_id','max_cycles','cycles_started','pending_calls','next_run_at','last_campaign_id','new_scenarios','ai_model','cadence','timezone','time','weekday','month_day','call_threshold','combination','automation_mode','label','alias','tier','isDefault','assignedAt','maxTags','workingVersion']);
-const containers=new Set(['data','items','agents','llms','chats','calls','workspaces','knowledge_bases','voices','conversation_flows','versions','pagination','projects','scenarios','sessions','runs','estimate','voice_options','model_options','defaults','test_counts','improvement_runs','schedule','ai_details','model_prices','tag','variables']);
+const containers=new Set(['actions','data','items','agents','llms','chats','calls','workspaces','knowledge_bases','voices','conversation_flows','versions','pagination','projects','scenarios','sessions','runs','estimate','voice_options','model_options','defaults','test_counts','improvement_runs','schedule','ai_details','model_prices','tag','variables']);
 const variableName=/^[A-Za-z_][A-Za-z0-9_.-]{0,99}$/;
 const variableNames=(names:unknown[])=>names.filter((n):n is string=>typeof n==='string'&&variableName.test(n)).slice(0,100);
 /** Intentional lossy projection: no prompts, transcripts, configuration blobs or credentials. */
@@ -57,13 +58,13 @@ export async function createMcpServer(options:McpOptions):Promise<McpServer>{
  const available=new Set(rows.map((w:any)=>w.id));
  if(requested.some(id=>!available.has(id)))throw Error('Configured workspace is not accessible');
  const allowed=new Set(requested);
- const server=new McpServer({name:'uponai',version:'0.1.9'},{instructions:'UponAI customer API tools. Only configured workspaces are accessible. Read tools return summaries; credentials, transcripts and configuration secrets are omitted. Write tools appear only when explicitly enabled by the operator.'});
+ const server=new McpServer({name:'uponai',version:'0.1.10'},{instructions:'UponAI customer API tools. Only configured workspaces are accessible. Read tools return summaries; credentials, transcripts and configuration secrets are omitted. Write tools appear only when explicitly enabled by the operator.'});
  server.registerTool('list_workspaces',{description:'List configured workspaces accessible to this API credential. Without a workspace allowlist, lists accessible workspace names for initial setup only.',inputSchema:{},annotations:{readOnlyHint:true,destructiveHint:false,idempotentHint:true,openWorldHint:true}},async()=>({content:[{type:'text',text:JSON.stringify(projectResult({workspaces:rows.filter((w:any)=>!allowed.size||allowed.has(w.id))}))}]}));
  if(!allowed.size)return server;
  const run=async(operation:string,input:any)=>{
   const workspace=input.query?.workspaceId??input.body?.workspaceId;
   if(!allowed.has(workspace))return {isError:true,content:[{type:'text' as const,text:'Workspace is not enabled for this MCP server.'}]};
-  try{let pagination:{hasMore?:boolean;paginationKey?:string}={};const output=await (options.api as any)[operation](input,{onResponse:(meta:any)=>{pagination=meta;}});const result=operation==='listConversationFlows'&&Array.isArray(output)?{items:output,has_more:pagination.hasMore===true,...(pagination.paginationKey?{pagination_key:pagination.paginationKey}:{})}:output;return {content:[{type:'text' as const,text:JSON.stringify(projectResult(result))}]};}
+  try{let pagination:{hasMore?:boolean;paginationKey?:string}={};const output=await (options.api as any)[operation](input,{onResponse:(meta:any)=>{pagination=meta;}});const result=operation==='listConversationFlows'&&Array.isArray(output)?{items:output,has_more:pagination.hasMore===true,...(pagination.paginationKey?{pagination_key:pagination.paginationKey}:{})}:output;return {content:[{type:'text' as const,text:JSON.stringify(operation==='resolveIntegrationActionSchema'?projectActionSchema(result):projectResult(result))}]};}
   catch(e){return {isError:true,content:[{type:'text' as const,text:e instanceof UponAIError&&e.status?`UponAI request failed (HTTP ${e.status}).`:'UponAI request failed.'}]};}
  };
  for(const [operation,meta]of Object.entries(catalog)){
@@ -75,7 +76,28 @@ export async function createMcpServer(options:McpOptions):Promise<McpServer>{
    return run(operation,args);
   });
  }
+ server.registerTool('resolveIntegrationActionSchema',{
+  description:'Get field names, types and requirements for a saved connection action. Start with empty parameters. No action is executed.',
+  inputSchema:actionLookup,annotations:{readOnlyHint:true,destructiveHint:false,idempotentHint:true,openWorldHint:true}
+ }, async ({workspaceId,connectionId,...body})=>run('resolveIntegrationActionSchema',{path:{connectionId},query:{workspaceId},body}));
  for(const operation of options.enabledWrites||[]){
+  if(operation==='addLlmIntegrationAction'||operation==='addFlowIntegrationAction'){
+   const flow=operation==='addFlowIntegrationAction';
+   server.registerTool(operation,{
+    description:'Append one integration to an unpublished '+(flow?'flow tool list. Attach the tool to a node separately.':'LLM general tool list.')+' Requires confirmation. Avoid concurrent edits. Does not publish or run the action.',
+    inputSchema:flow?addFlowAction:addLlmAction,
+    annotations:{readOnlyHint:false,destructiveHint:true,idempotentHint:false,openWorldHint:true}
+   },async (input: Parameters<typeof appendAction>[1])=>{
+    if(!allowed.has(input.workspaceId))return {isError:true,content:[{type:'text' as const,text:'Workspace is not enabled for this MCP server.'}]};
+    try {
+     const saved=await appendAction(options.api,input);
+     return {content:[{type:'text' as const,text:JSON.stringify(projectResult(saved))}]};
+    }catch{
+     return {isError:true,content:[{type:'text' as const,text:'Could not confirm the integration change. Check the draft version and tools before retrying.'}]};
+    }
+   });
+   continue;
+  }
   if(operation==='updateAgentLanguages'||operation==='updateChatAgentLanguages') {
    const chat=operation==='updateChatAgentLanguages';
    const locale=z.enum(agentLanguageLocales);

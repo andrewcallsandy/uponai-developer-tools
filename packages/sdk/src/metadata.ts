@@ -3840,6 +3840,71 @@ export const metadata = {
     "bodyType": null,
     "bodySchema": null
   },
+  "listIntegrationActions": {
+    "path": "/api/v1/integrations/actions",
+    "method": "get",
+    "summary": "List integration actions by provider",
+    "parameters": [
+      {
+        "name": "workspaceId",
+        "in": "query",
+        "required": true,
+        "schema": {
+          "type": "integer",
+          "minimum": 1
+        }
+      }
+    ],
+    "bodyRequired": false,
+    "bodyType": null,
+    "bodySchema": null
+  },
+  "resolveIntegrationActionSchema": {
+    "path": "/api/v1/integrations/{connectionId}/action-schema",
+    "method": "post",
+    "summary": "Resolve inputs and outputs for a connection action",
+    "parameters": [
+      {
+        "name": "workspaceId",
+        "in": "query",
+        "required": true,
+        "schema": {
+          "type": "integer",
+          "minimum": 1
+        }
+      },
+      {
+        "name": "connectionId",
+        "in": "path",
+        "required": true,
+        "schema": {
+          "type": "string"
+        },
+        "description": "The app_id of a saved connection."
+      }
+    ],
+    "bodyRequired": true,
+    "bodyType": "application/json",
+    "bodySchema": {
+      "type": "object",
+      "required": [
+        "app_tool_template_name",
+        "parameters"
+      ],
+      "properties": {
+        "app_tool_template_name": {
+          "type": "string"
+        },
+        "parameters": {
+          "type": "array",
+          "maxItems": 5,
+          "items": {
+            "$ref": "#/components/schemas/IntegrationActionStep"
+          }
+        }
+      }
+    }
+  },
   "getIntegrationCrmConfig": {
     "path": "/api/v1/integrations/crm",
     "method": "get",

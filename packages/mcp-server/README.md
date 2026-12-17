@@ -12,7 +12,7 @@ Configure your MCP client with:
   "mcpServers": {
     "uponai": {
       "command": "npx",
-      "args": ["-y", "@upon-ai/mcp-server@0.1.9"],
+      "args": ["-y", "@upon-ai/mcp-server@0.1.10"],
       "env": {
         "UPONAI_API_KEY": "YOUR_CUSTOMER_API_TOKEN",
         "UPONAI_WORKSPACE_IDS": "123"
@@ -40,7 +40,7 @@ Upstream API authorization still applies to every request.
 ## Optional write capabilities
 
 Writes are off by default. An operator can set `UPONAI_MCP_WRITE_OPERATIONS` to a
-comma-separated subset of `createPhoneCall,endLiveCall,rerunCallAnalysis,estimateVoiceSimulationSession,launchVoiceSimulationSession,cancelVoiceSimulationSession,stopVoiceSimulationImprovementRun,pauseVoiceSimulationSchedule,updateAgentWebhookSettings,updateChatAgentWebhookSettings,setAgentEnvironmentTagVersion,setChatAgentEnvironmentTagVersion`.
+comma-separated subset of `addLlmIntegrationAction,addFlowIntegrationAction,updateAgentLanguages,updateChatAgentLanguages,createPhoneCall,endLiveCall,rerunCallAnalysis,estimateVoiceSimulationSession,launchVoiceSimulationSession,cancelVoiceSimulationSession,stopVoiceSimulationImprovementRun,pauseVoiceSimulationSchedule,updateAgentWebhookSettings,updateChatAgentWebhookSettings,setAgentEnvironmentTagVersion,setChatAgentEnvironmentTagVersion`.
 Each write also requires a `confirm: true` argument and an allowed workspace.
 The confirmation argument is an extra safeguard, not proof of human approval;
 configure your MCP client's approval controls before enabling writes. These tools
@@ -117,3 +117,7 @@ overwrite.
 ## Integration summaries
 
 The read tools `listIntegrationProviders`, `listIntegrations`, `getIntegration`, and `listIntegrationUsages` use the configured workspace allowlist. Results include connection identifiers, names, provider names, health, availability, dependencies and pagination; credentials, tenant URLs and CRM mappings are omitted. Connection creation, credential rotation, deletion and CRM writes remain SDK/API operations and are not available as MCP tools.
+
+Use `listIntegrationActions` to discover action names, then `resolveIntegrationActionSchema` to inspect field names, types and requirements for a saved connection. Neither tool executes an action.
+
+Enable `addLlmIntegrationAction` or `addFlowIntegrationAction` to append a single function to an unpublished version's general or flow tool list. Supply the workspace, engine ID, version, action definition and `confirm: true`. Flow additions also require a unique `tool_id`. Attach the tool to a node separately. These operations read and replace the tool list, so avoid concurrent edits. After an uncertain result, inspect the draft before retrying. Neither operation publishes an agent.

@@ -76,3 +76,14 @@ client.createHoldMusic({body:holdMusic}).then(asset => { const id:string=asset.a
 client.listHoldMusic({query:{workspaceId:1}});
 // @ts-expect-error Upload requires multipart FormData, not JSON.
 client.createHoldMusic({body:{workspaceId:1,file:'audio'}});
+
+const lookup:import('../packages/sdk/dist/index.js').components['schemas']['IntegrationActionTool'] = {
+  type:'integration_app',name:'lookup',provider:'gohighlevel',app_id:'app_demo',app_tool_template_name:'get_ghl_contact',
+  parameters:[{type:'object',required:['id'],properties:{id:{type:'string',const:'{{contact_id}}'}}}]
+};
+client.listIntegrationActions({query:{workspaceId:1}});
+client.resolveIntegrationActionSchema({query:{workspaceId:1},path:{connectionId:'app_demo'},body:{app_tool_template_name:lookup.app_tool_template_name,parameters:[]}});
+client.updateLlm({path:{llmId:'llm_demo'},body:{workspaceId:1,general_tools:[lookup]}});
+client.updateConversationFlow({path:{conversationFlowId:'flow_demo'},body:{workspaceId:1,tools:[{...lookup,tool_id:'lookup'}],nodes:[{id:'n',type:'function',tool_type:'local',tool_id:'lookup',wait_for_result:true}]}});
+// @ts-expect-error A flow-level definition needs a tool_id.
+client.updateConversationFlow({path:{conversationFlowId:'flow_demo'},body:{workspaceId:1,tools:[lookup]}});

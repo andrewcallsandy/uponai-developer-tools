@@ -3,7 +3,7 @@
 `@upon-ai/sdk` and `@upon-ai/mcp-server`, owned by UponAI and licensed under MIT.
 
 ```sh
-npm install @upon-ai/sdk@0.1.9
+npm install @upon-ai/sdk@0.1.10
 ```
 
 [SDK guide](https://docs.uponai.com/sdk/overview/) ·
@@ -25,10 +25,10 @@ npm run pack:release
 ```
 
 Generated sources are reproducible from `contract/openapi.json` and its explicit
-policy. The SDK has 133 typed operations. MCP exposes 36 curated read operations
-plus workspace discovery, and twelve separately enabled write operations for calls,
+policy. The SDK has 137 typed operations. MCP exposes 38 curated read operations
+plus workspace discovery, and sixteen separately enabled write operations for calls,
 simulation sessions, improvement runs, schedules, agent webhook settings and
-agent environment tag pointers.
+agent languages, environment tag pointers and integration functions.
 Webhook settings use the platform proxy and saved customer selections.
 
 - [SDK usage](packages/sdk/README.md)

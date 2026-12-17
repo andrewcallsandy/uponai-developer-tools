@@ -1,5 +1,19 @@
 // Reviewed MCP operation subset; generated from public contract.
 export const catalog: Record<string, {summary:string;parameters:Array<{name:string;in:string;required?:boolean;schema:any}>}> = {
+  "listIntegrationActions": {
+    "summary": "List integration actions by provider",
+    "parameters": [
+      {
+        "name": "workspaceId",
+        "in": "query",
+        "required": true,
+        "schema": {
+          "type": "integer",
+          "minimum": 1
+        }
+      }
+    ]
+  },
   "listIntegrationProviders": {
     "summary": "List available integration providers",
     "parameters": [
