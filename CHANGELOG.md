@@ -1,6 +1,13 @@
 # Changelog
 
-## 0.1.9 — 2026-11-16
+## 0.1.10 — 2026-12-17
+
+- Discover native workspace actions with `listIntegrationActions` and resolve connection-specific inputs with `resolveIntegrationActionSchema`.
+- Configure typed functions in LLMs, conversation flows, subagents and local components. The SDK now includes 137 public methods.
+- Add two read-only MCP tools for catalog and field metadata. The optional `addLlmIntegrationAction` and `addFlowIntegrationAction` tools append one function to an unpublished version with explicit confirmation.
+- Include the custom transfer hold music support prepared for 0.1.9 and refresh the public contract and dependency lockfile.
+
+## 0.1.9 — prepared 2026-11-16, included in 0.1.10
 
 - SDK: upload and list workspace-scoped custom transfer hold music using
   `createHoldMusic` (FormData) and `listHoldMusic`.

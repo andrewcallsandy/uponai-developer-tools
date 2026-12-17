@@ -6,7 +6,7 @@ Requires Node >=22.14. ESM package; CommonJS consumers can use dynamic `import()
 ## Install
 
 ```sh
-npm install @upon-ai/sdk@0.1.9
+npm install @upon-ai/sdk@0.1.10
 ```
 
 ```ts
@@ -25,7 +25,7 @@ Keep the API key on your server. Do not embed customer credentials in browser
 bundles. Each client keeps its own credential; an async `apiKey` callback can
 supply a rotated token. There are no global credentials or privileged header overrides.
 
-All 133 reviewed public operations have named methods. Inputs use `path`, `query`
+All 137 reviewed public operations have named methods. Inputs use `path`, `query`
 and `body` groups matching the public OpenAPI contract. Types include
 `OperationInput`, `OperationOutput`, `operations` and `components`.
 Multipart bodies use native `FormData`; binary endpoints return `Blob`.
@@ -119,4 +119,17 @@ const connections = await client.listIntegrations({ query: { workspaceId: 123 } 
 const crm = await client.getIntegrationCrmConfig({ query: { workspaceId: 123 } });
 ```
 
-Integration methods manage credential-based connections and revision-aware CRM mappings. Credentials are write-only. Browser sign-in onboarding, connected-document pickers and agent tool configuration are not exposed by these methods. Inbound mappings retain phone number; outbound mappings omit it.
+Integration methods manage credential-based connections and revision-aware CRM mappings. Credentials are write-only. Use the dashboard for browser sign-in and connected-document selection. Inbound mappings retain phone number; outbound mappings omit it.
+
+### Configure a native function
+
+```typescript
+const query = { workspaceId: 123 };
+const catalog = await client.listIntegrationActions({ query });
+const step = await client.resolveIntegrationActionSchema({
+  query, path: { connectionId: 'app_example' },
+  body: { app_tool_template_name: 'get_ghl_contact', parameters: [] }
+});
+```
+
+Match a saved connection's provider to a catalog entry. Configure each returned input schema in order, including the last one when complete. Resolve again while incomplete. Supply the resulting steps as `parameters` on an `IntegrationActionTool`. Read the current draft before appending to `updateLlm`'s `general_tools` or `updateConversationFlow`'s `tools` array. Submitted arrays replace existing entries. Flow and component definitions require a unique `tool_id` referenced from the corresponding node.

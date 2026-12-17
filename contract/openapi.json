@@ -18,7 +18,7 @@
   "tags": [
     {
       "name": "Integrations",
-      "description": "Workspace integration connections and contact sync configuration."
+      "description": "Workspace connections, agent actions and contact sync configuration."
     },
     {
       "name": "Voice Simulations",
@@ -475,7 +475,7 @@
       },
       "patch": {
         "summary": "Update LLM",
-        "description": "Apply partial updates to an existing LLM configuration.",
+        "description": "Apply partial updates to an existing LLM configuration. The general_tools array replaces all general functions. Preserve existing entries when adding an integration_app action.",
         "tags": [
           "LLM Models"
         ],
@@ -505,8 +505,35 @@
               }
             }
           },
+          "202": {
+            "description": "Owner approval requested (`code` owner_approval_requested). Nothing was changed; repeat the change once an owner approves.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PricingAcceptanceRequired"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The selected model or voice is not priced in the workspace's pricing package yet (`code` price_pending).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PricingAcceptanceRequired"
+                }
+              }
+            }
+          },
           "409": {
-            "description": "Multi-prompt LLMs are deprecated. Adding states to a single-prompt LLM is rejected, and from 02/01/2027 updating states on a multi-prompt LLM is rejected; convert the agent to a conversation flow instead."
+            "description": "Multi-prompt LLMs are deprecated. Adding states to a single-prompt LLM is rejected, and from 02/01/2027 updating states on a multi-prompt LLM is rejected; convert the agent to a conversation flow instead. Also returned with `code` premium_acceptance_required or owner_approval_required when the change raises the agent's per-minute price; resend with `accepted_rate_per_minute` (or set `request_pricing_approval` to true).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PricingAcceptanceRequired"
+                }
+              }
+            }
           }
         },
         "operationId": "updateLlm",
@@ -690,14 +717,41 @@
               }
             }
           },
+          "202": {
+            "description": "Owner approval requested (`code` owner_approval_requested). Nothing was changed; repeat the change once an owner approves.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PricingAcceptanceRequired"
+                }
+              }
+            }
+          },
           "400": {
             "description": "Invalid webhook URL or event selection for this agent channel."
+          },
+          "403": {
+            "description": "The selected model or voice is not priced in the workspace's pricing package yet (`code` price_pending).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PricingAcceptanceRequired"
+                }
+              }
+            }
           },
           "404": {
             "description": "Agent or workspace not found or inaccessible."
           },
           "409": {
-            "description": "The selected version is published. Create an editable version before changing subscriptions."
+            "description": "The selected version is published. Create an editable version before changing subscriptions. Also returned with `code` premium_acceptance_required or owner_approval_required when the change raises the agent's per-minute price; resend with `accepted_rate_per_minute` (or set `request_pricing_approval` to true).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PricingAcceptanceRequired"
+                }
+              }
+            }
           },
           "502": {
             "description": "The webhook subscription could not be verified. Customer settings were not saved."
@@ -2626,6 +2680,36 @@
                 }
               }
             }
+          },
+          "202": {
+            "description": "Owner approval requested (`code` owner_approval_requested). Nothing was changed; repeat the change once an owner approves.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PricingAcceptanceRequired"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The selected model or voice is not priced in the workspace's pricing package yet (`code` price_pending).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PricingAcceptanceRequired"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Returned with `code` premium_acceptance_required or owner_approval_required when the change raises the agent's per-minute price; resend with `accepted_rate_per_minute` (or set `request_pricing_approval` to true).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PricingAcceptanceRequired"
+                }
+              }
+            }
           }
         },
         "operationId": "updateConversationFlow",
@@ -4282,7 +4366,7 @@
     "/api/v1/voice-simulations/templates": {
       "get": {
         "summary": "List voice simulation templates",
-        "description": "Requires workspace access. Voice simulations use isolated agent copies and the workspace simulation entitlement.",
+        "description": "Requires workspace access. Voice simulations use isolated agent copies and the workspace simulation entitlement. Service-provider workspaces also require an LLM API key configured by their owning provider; missing keys disable effective access and cannot fall back to platform credentials.",
         "tags": [
           "Voice Simulations"
         ],
@@ -9582,6 +9666,239 @@
         ]
       }
     },
+    "/api/v1/integrations/actions": {
+      "get": {
+        "summary": "List integration actions by provider",
+        "description": "Discover action identifiers for saved connections. Match the provider to a workspace connection before resolving inputs. Requires workspace management access.",
+        "tags": [
+          "Integrations"
+        ],
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Available action templates grouped by provider.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "items"
+                  ],
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "required": [
+                          "provider",
+                          "name",
+                          "actions"
+                        ],
+                        "properties": {
+                          "provider": {
+                            "type": "string",
+                            "example": "gohighlevel"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "actions": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "required": [
+                                "name",
+                                "display_name",
+                                "description"
+                              ],
+                              "properties": {
+                                "name": {
+                                  "type": "string",
+                                  "example": "get_ghl_contact"
+                                },
+                                "display_name": {
+                                  "type": "string"
+                                },
+                                "description": {
+                                  "type": "string"
+                                }
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid workspace or action parameters"
+          },
+          "401": {
+            "description": "Bearer token required"
+          },
+          "403": {
+            "description": "Workspace management access required"
+          },
+          "404": {
+            "description": "Workspace or connection unavailable"
+          },
+          "409": {
+            "description": "Dedicated workspace connection required"
+          },
+          "422": {
+            "description": "Workspace configuration incomplete"
+          },
+          "429": {
+            "description": "Rate limited"
+          },
+          "502": {
+            "description": "Unable to load integration actions"
+          },
+          "503": {
+            "description": "Integrations temporarily unavailable"
+          }
+        },
+        "operationId": "listIntegrationActions",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/v1/integrations/{connectionId}/action-schema": {
+      "post": {
+        "summary": "Resolve inputs and outputs for a connection action",
+        "description": "Requires workspace management access. This lookup does not execute the action. Start with empty parameters. Configure and append each returned input_schema, including the last one when complete is true. Repeat only while complete is false. Preserve the required list and field types, and omit unused optional fields.",
+        "tags": [
+          "Integrations"
+        ],
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "connectionId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "The app_id of a saved connection."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "app_tool_template_name",
+                  "parameters"
+                ],
+                "properties": {
+                  "app_tool_template_name": {
+                    "type": "string"
+                  },
+                  "parameters": {
+                    "type": "array",
+                    "maxItems": 5,
+                    "items": {
+                      "$ref": "#/components/schemas/IntegrationActionStep"
+                    }
+                  }
+                }
+              },
+              "example": {
+                "app_tool_template_name": "get_ghl_contact",
+                "parameters": []
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The next configuration step and available response metadata.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "complete"
+                  ],
+                  "properties": {
+                    "complete": {
+                      "type": "boolean"
+                    },
+                    "input_schema": {
+                      "type": "object",
+                      "additionalProperties": true
+                    },
+                    "response_schema": {
+                      "type": "object",
+                      "additionalProperties": true
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid workspace or action parameters"
+          },
+          "401": {
+            "description": "Bearer token required"
+          },
+          "403": {
+            "description": "Workspace management access required"
+          },
+          "404": {
+            "description": "Workspace or connection unavailable"
+          },
+          "409": {
+            "description": "Dedicated workspace connection required"
+          },
+          "422": {
+            "description": "Workspace configuration incomplete"
+          },
+          "429": {
+            "description": "Rate limited"
+          },
+          "502": {
+            "description": "Unable to load integration actions"
+          },
+          "503": {
+            "description": "Integrations temporarily unavailable"
+          }
+        },
+        "operationId": "resolveIntegrationActionSchema",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      }
+    },
     "/api/v1/integrations/crm": {
       "get": {
         "summary": "Get contact sync configuration",
@@ -12809,7 +13126,10 @@
         }
       },
       "LlmTool": {
-        "oneOf": [
+        "anyOf": [
+          {
+            "$ref": "#/components/schemas/IntegrationActionTool"
+          },
           {
             "$ref": "#/components/schemas/TransferCallTool"
           },
@@ -12826,11 +13146,181 @@
             "$ref": "#/components/schemas/CustomFunctionTool"
           },
           {
-            "$ref": "#/components/schemas/Tool"
+            "$ref": "#/components/schemas/Tool",
+            "not": {
+              "properties": {
+                "type": {
+                  "enum": [
+                    "integration_app"
+                  ]
+                }
+              }
+            }
           }
         ],
         "discriminator": {
           "propertyName": "type"
+        }
+      },
+      "IntegrationActionTool": {
+        "type": "object",
+        "required": [
+          "type",
+          "name",
+          "app_id",
+          "provider",
+          "app_tool_template_name"
+        ],
+        "description": "A function backed by a saved workspace connection. Use listIntegrationActions and resolveIntegrationActionSchema to configure it. Never embed credentials.",
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": [
+              "integration_app"
+            ]
+          },
+          "name": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_-]{1,64}$"
+          },
+          "description": {
+            "type": "string"
+          },
+          "app_id": {
+            "type": "string"
+          },
+          "provider": {
+            "type": "string"
+          },
+          "app_tool_template_name": {
+            "type": "string"
+          },
+          "parameters": {
+            "type": "array",
+            "maxItems": 5,
+            "items": {
+              "$ref": "#/components/schemas/IntegrationActionStep"
+            }
+          },
+          "execution_status_variable": {
+            "type": "string"
+          },
+          "response_variables": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            }
+          },
+          "output_selection": {
+            "type": "object",
+            "required": [
+              "mode"
+            ],
+            "properties": {
+              "mode": {
+                "type": "string",
+                "enum": [
+                  "all",
+                  "subset"
+                ]
+              },
+              "fields": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "description": "Required for subset mode."
+              }
+            }
+          },
+          "speak_before_execution": {
+            "type": "boolean",
+            "description": "Mutually exclusive with speak_during_execution."
+          },
+          "speak_during_execution": {
+            "type": "boolean"
+          },
+          "speak_after_execution": {
+            "type": "boolean"
+          },
+          "execution_message_type": {
+            "type": "string",
+            "enum": [
+              "prompt",
+              "static_text"
+            ]
+          },
+          "execution_message_description": {
+            "type": "string"
+          },
+          "enable_typing_sound": {
+            "type": "boolean"
+          }
+        },
+        "example": {
+          "type": "integration_app",
+          "name": "lookup_contact",
+          "app_id": "app_example",
+          "provider": "gohighlevel",
+          "app_tool_template_name": "get_ghl_contact",
+          "parameters": [
+            {
+              "type": "object",
+              "required": [
+                "id"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "const": "{{contact_id}}"
+                }
+              }
+            }
+          ]
+        }
+      },
+      "IntegrationActionStep": {
+        "type": "object",
+        "required": [
+          "type",
+          "properties"
+        ],
+        "description": "Preserve each resolved step in order. Set const to a fixed value or variable reference, or use description for an inferred input.",
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": [
+              "object"
+            ]
+          },
+          "required": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "properties": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "object",
+              "required": [
+                "type"
+              ],
+              "properties": {
+                "type": {
+                  "type": "string"
+                },
+                "const": {},
+                "description": {
+                  "type": "string"
+                },
+                "selected_input_mode": {
+                  "type": "string"
+                }
+              },
+              "additionalProperties": true
+            }
+          }
         }
       },
       "TransferCallTool": {
@@ -13413,6 +13903,9 @@
             "type": "object",
             "additionalProperties": true,
             "properties": {
+              "is_published": {
+                "type": "boolean"
+              },
               "model": {
                 "type": "string"
               },
@@ -13466,6 +13959,14 @@
         "properties": {
           "workspaceId": {
             "type": "integer"
+          },
+          "accepted_rate_per_minute": {
+            "type": "number",
+            "description": "Confirms a price increase. Required (and must equal `expected_rate_per_minute` from the 409 response) when the change adds a model or voice with an extra per-minute price in the workspace's pricing package that this agent has not accepted yet. Not stored on the resource."
+          },
+          "request_pricing_approval": {
+            "type": "boolean",
+            "description": "When the workspace requires owner approval for price increases, send `true` to ask an owner to approve the new rate (returns 202). Repeat the change after approval. Not stored on the resource."
           },
           "general_prompt": {
             "type": "string",
@@ -13547,6 +14048,74 @@
           "version": {
             "type": "integer",
             "description": "Optional LLM version number when included in the update body. To target an existing version, use the `version` query parameter."
+          }
+        }
+      },
+      "PricingAcceptanceRequired": {
+        "type": "object",
+        "description": "Returned when a change raises the agent's per-minute price under the workspace's pricing package.",
+        "properties": {
+          "success": {
+            "type": "boolean",
+            "example": false
+          },
+          "code": {
+            "type": "string",
+            "enum": [
+              "premium_acceptance_required",
+              "owner_approval_required",
+              "owner_approval_requested",
+              "price_pending"
+            ]
+          },
+          "error": {
+            "type": "string"
+          },
+          "expected_rate_per_minute": {
+            "type": "number",
+            "description": "Resend the change with `accepted_rate_per_minute` set to this value to confirm."
+          },
+          "rate_basis": {
+            "type": "string",
+            "enum": [
+              "effective",
+              "extra"
+            ],
+            "description": "`effective` = workspace rate plus extras; `extra` = extras only (the workspace has no fixed base rate)."
+          },
+          "request_id": {
+            "type": "integer",
+            "description": "Approval request id (`owner_approval_requested` only)."
+          },
+          "new_items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "item_type": {
+                  "type": "string",
+                  "enum": [
+                    "llm",
+                    "voice",
+                    "s2s"
+                  ]
+                },
+                "item_key": {
+                  "type": "string"
+                },
+                "extra_rate_per_minute": {
+                  "type": "number"
+                }
+              }
+            }
+          },
+          "before": {
+            "type": "object",
+            "additionalProperties": true
+          },
+          "after": {
+            "type": "object",
+            "additionalProperties": true
           }
         }
       },
@@ -14052,6 +14621,14 @@
         "properties": {
           "workspaceId": {
             "type": "integer"
+          },
+          "accepted_rate_per_minute": {
+            "type": "number",
+            "description": "Confirms a price increase. Required (and must equal `expected_rate_per_minute` from the 409 response) when the change adds a model or voice with an extra per-minute price in the workspace's pricing package that this agent has not accepted yet. Not stored on the resource."
+          },
+          "request_pricing_approval": {
+            "type": "boolean",
+            "description": "When the workspace requires owner approval for price increases, send `true` to ask an owner to approve the new rate (returns 202). Repeat the change after approval. Not stored on the resource."
           },
           "agent_name": {
             "type": "string"
@@ -15432,6 +16009,21 @@
           "model_choice": {
             "$ref": "#/components/schemas/ModelChoice"
           },
+          "start_node_id": {
+            "type": "string"
+          },
+          "tools": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FlowTool"
+            }
+          },
+          "components": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LocalFlowComponent"
+            }
+          },
           "nodes": {
             "type": "array",
             "items": {
@@ -15454,7 +16046,77 @@
           "type"
         ]
       },
+      "FlowTool": {
+        "allOf": [
+          {
+            "type": "object",
+            "required": [
+              "tool_id"
+            ],
+            "properties": {
+              "tool_id": {
+                "type": "string",
+                "description": "Unique within the flow or component."
+              }
+            }
+          },
+          {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/IntegrationActionTool"
+              },
+              {
+                "type": "object",
+                "additionalProperties": true,
+                "not": {
+                  "properties": {
+                    "type": {
+                      "enum": [
+                        "integration_app"
+                      ]
+                    }
+                  }
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "LocalFlowComponent": {
+        "type": "object",
+        "required": [
+          "conversation_flow_component_id",
+          "name",
+          "nodes"
+        ],
+        "properties": {
+          "conversation_flow_component_id": {
+            "type": "string",
+            "description": "Must match the local component node's component_id."
+          },
+          "name": {
+            "type": "string"
+          },
+          "start_node_id": {
+            "type": "string"
+          },
+          "nodes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ConversationNode"
+            }
+          },
+          "tools": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FlowTool"
+            }
+          }
+        },
+        "additionalProperties": true
+      },
       "ConversationNode": {
+        "additionalProperties": true,
         "type": "object",
         "properties": {
           "id": {
@@ -15462,6 +16124,44 @@
           },
           "type": {
             "type": "string"
+          },
+          "tool_id": {
+            "type": "string",
+            "description": "Reference a function in the enclosing tool list."
+          },
+          "tool_type": {
+            "type": "string",
+            "enum": [
+              "local",
+              "shared"
+            ]
+          },
+          "wait_for_result": {
+            "type": "boolean"
+          },
+          "tool_ids": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Existing tools attached to a subagent."
+          },
+          "tools": {
+            "type": "array",
+            "description": "Inline tools for a subagent.",
+            "items": {
+              "$ref": "#/components/schemas/LlmTool"
+            }
+          },
+          "component_id": {
+            "type": "string"
+          },
+          "component_type": {
+            "type": "string",
+            "enum": [
+              "local",
+              "shared"
+            ]
           },
           "instruction": {
             "$ref": "#/components/schemas/Instruction"
@@ -15530,6 +16230,9 @@
           {
             "type": "object",
             "properties": {
+              "is_published": {
+                "type": "boolean"
+              },
               "workspaceId": {
                 "type": "integer",
                 "nullable": true
@@ -15544,6 +16247,21 @@
               },
               "model_choice": {
                 "$ref": "#/components/schemas/ModelChoice"
+              },
+              "start_node_id": {
+                "type": "string"
+              },
+              "tools": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/FlowTool"
+                }
+              },
+              "components": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/LocalFlowComponent"
+                }
               },
               "nodes": {
                 "type": "array",
@@ -15564,11 +16282,34 @@
           "workspaceId": {
             "type": "integer"
           },
+          "accepted_rate_per_minute": {
+            "type": "number",
+            "description": "Confirms a price increase. Required (and must equal `expected_rate_per_minute` from the 409 response) when the change adds a model or voice with an extra per-minute price in the workspace's pricing package that this agent has not accepted yet. Not stored on the resource."
+          },
+          "request_pricing_approval": {
+            "type": "boolean",
+            "description": "When the workspace requires owner approval for price increases, send `true` to ask an owner to approve the new rate (returns 202). Repeat the change after approval. Not stored on the resource."
+          },
           "global_prompt": {
             "type": "string"
           },
           "model_choice": {
             "$ref": "#/components/schemas/ModelChoice"
+          },
+          "start_node_id": {
+            "type": "string"
+          },
+          "tools": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FlowTool"
+            }
+          },
+          "components": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LocalFlowComponent"
+            }
           },
           "nodes": {
             "type": "array",
@@ -18141,7 +18882,8 @@
             }
           },
           "enabled": {
-            "type": "boolean"
+            "type": "boolean",
+            "description": "Effective access, including workspace and provider enablement and required provider-owned LLM credentials."
           },
           "workspace_enabled": {
             "type": "boolean"
@@ -18165,7 +18907,8 @@
             "type": "integer"
           },
           "can_manage": {
-            "type": "boolean"
+            "type": "boolean",
+            "description": "Whether the caller can manage workspace simulation settings. Only the owning service provider manages provider-owned workspaces; platform administrators manage platform-owned workspaces."
           },
           "max_auto_calls": {
             "type": "integer",

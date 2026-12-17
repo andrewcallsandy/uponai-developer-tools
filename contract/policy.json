@@ -746,6 +746,18 @@
       "operationId": "listIntegrationProviders"
     },
     {
+      "sourcePath": "/api/integrations/actions",
+      "path": "/api/v1/integrations/actions",
+      "method": "get",
+      "operationId": "listIntegrationActions"
+    },
+    {
+      "sourcePath": "/api/integrations/{connectionId}/action-schema",
+      "path": "/api/v1/integrations/{connectionId}/action-schema",
+      "method": "post",
+      "operationId": "resolveIntegrationActionSchema"
+    },
+    {
       "sourcePath": "/api/integrations/crm",
       "path": "/api/v1/integrations/crm",
       "method": "get",
@@ -856,6 +868,10 @@
       "Llm",
       "Tool",
       "LlmTool",
+      "IntegrationActionTool",
+      "IntegrationActionStep",
+      "FlowTool",
+      "LocalFlowComponent",
       "TransferCallTool",
       "TransferDestination",
       "TransferDestinationPredefined",
@@ -878,6 +894,7 @@
       "McpConnection",
       "CreateLlmRequest",
       "UpdateLlmRequest",
+      "PricingAcceptanceRequired",
       "AgentSummary",
       "AgentLanguage",
       "AgentLanguageLocale",

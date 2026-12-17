@@ -1,1 +1,1 @@
-export const publicContractSha256 = 'a0ac1f1de7c08925f39475b7611d88857e33548748a1da7e9a4542b2c6e17761';
+export const publicContractSha256 = 'c9210930ff5ef2e5fc9e35d7e0ca35ec44bb4549de67266e2a64722cbd892d3d';
